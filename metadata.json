@@ -1,0 +1,6 @@
+{
+  "name": "Beyond the Pixel",
+  "description": "Interactive geospatial research platform comparing spectral-only and spatial-context land-cover classification in fragmented agricultural landscapes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
