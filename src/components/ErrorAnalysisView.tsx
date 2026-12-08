@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ExperimentResult, LAND_COVER_CLASSES } from '../engine/types';
-import { pixelToCoords, renderErrorMapLayer } from '../engine/rendering';
+import { paintRasterToCanvas, pixelToCoords, renderErrorMapLayer } from '../engine/rendering';
 
 interface ErrorAnalysisViewProps {
   result: ExperimentResult;
@@ -30,13 +30,8 @@ export function ErrorAnalysisView({ result }: ErrorAnalysisViewProps) {
   );
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.putImageData(imgData, 0, 0);
-  }, [imgData, width, height]);
+    paintRasterToCanvas(canvasRef.current, imgData);
+  }, [imgData]);
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

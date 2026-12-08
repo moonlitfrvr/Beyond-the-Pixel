@@ -149,16 +149,33 @@ export const LAYER_LEGEND: Record<ExplorerLayerId, LayerLegendInfo> = {
   },
 };
 
-/** Render a satellite, index, texture, or reference layer onto an ImageData buffer */
+export interface RasterBuffer {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+/** Paint a pure RGBA RasterBuffer safely onto a 2D canvas without relying on ImageData constructors */
+export function paintRasterToCanvas(canvas: HTMLCanvasElement | null, buffer: RasterBuffer): void {
+  if (!canvas) return;
+  canvas.width = buffer.width;
+  canvas.height = buffer.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const img = ctx.createImageData(buffer.width, buffer.height);
+  img.data.set(buffer.data);
+  ctx.putImageData(img, 0, 0);
+}
+
+/** Render a satellite, index, texture, or reference layer onto a pure RGBA buffer */
 export function renderExplorerLayer(
   scene: LandscapeScene,
   features: FeatureStack,
   layer: ExplorerLayerId,
   showCloudMaskOverlay: boolean
-): ImageData {
+): RasterBuffer {
   const { width, height } = scene.meta;
-  const img = new ImageData(width, height);
-  const data = img.data;
+  const data = new Uint8ClampedArray(width * height * 4);
   const { bands, labels } = scene;
 
   for (let i = 0; i < width * height; i++) {
@@ -172,7 +189,6 @@ export function renderExplorerLayer(
       data[p + 2] = rgb[2];
       data[p + 3] = 255;
       if (isCloud && showCloudMaskOverlay) {
-        // Diagonal hatch tint for masked pixels
         const x = i % width;
         const y = Math.floor(i / width);
         if ((x + y) % 4 === 0) {
@@ -185,7 +201,6 @@ export function renderExplorerLayer(
     }
 
     if (isCloud) {
-      // Crisp neutral hatching for NaN cloud-masked pixels
       const x = i % width;
       const y = Math.floor(i / width);
       const stripe = (x + y) % 4 === 0;
@@ -199,7 +214,6 @@ export function renderExplorerLayer(
     let rgb: [number, number, number] = [0, 0, 0];
 
     if (layer === 'trueColor') {
-      // Linear reflectance stretch 0.02..0.28 with mild gamma 0.9
       const stretch = (v: number) => Math.pow(Math.max(0, Math.min(1, (v - 0.02) / 0.24)), 0.88) * 255;
       rgb = [clampByte(stretch(bands.b4[i])), clampByte(stretch(bands.b3[i])), clampByte(stretch(bands.b2[i]))];
     } else if (layer === 'falseColor') {
@@ -232,7 +246,7 @@ export function renderExplorerLayer(
     data[p + 3] = 255;
   }
 
-  return img;
+  return { width, height, data };
 }
 
 /** Render a categorical classification prediction raster */
@@ -242,9 +256,8 @@ export function renderClassificationLayer(
   height: number,
   blockRoles?: Uint8Array,
   dimNonTest?: boolean
-): ImageData {
-  const img = new ImageData(width, height);
-  const data = img.data;
+): RasterBuffer {
+  const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const p = i * 4;
     const c = pred[i];
@@ -271,7 +284,7 @@ export function renderClassificationLayer(
     }
     data[p + 3] = 255;
   }
-  return img;
+  return { width, height, data };
 }
 
 /** Render 4-way Spatial Error Map with interactive category filter */
@@ -282,9 +295,8 @@ export function renderErrorMapLayer(
   height: number,
   visibleCodes: { bothCorrect: boolean; m1Gains: boolean; m1Hurts: boolean; bothWrong: boolean },
   onlyTestBlocks: boolean
-): ImageData {
-  const img = new ImageData(width, height);
-  const data = img.data;
+): RasterBuffer {
+  const data = new Uint8ClampedArray(width * height * 4);
 
   const COLORS: Record<number, [number, number, number]> = {
     0: [226, 232, 240], // Both correct — neutral pale slate
@@ -334,7 +346,7 @@ export function renderErrorMapLayer(
     data[p + 3] = 255;
   }
 
-  return img;
+  return { width, height, data };
 }
 
 /** Convert pixel (x, y) to UTM 45N coordinates and approximate WGS84 Lat/Lon */

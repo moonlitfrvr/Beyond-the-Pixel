@@ -164,23 +164,63 @@ export function generateSyntheticLandscape(
   const warpX = generateSmoothNoise(width, height, 18, rng);
   const warpY = generateSmoothNoise(width, height, 18, rng);
 
+  // Spatial hash grid (16x16 cells) for O(1) nearest-parcel lookup instead of scanning all 420 parcels
+  const cellDim = 10;
+  const gridW = Math.ceil(width / cellDim);
+  const gridH = Math.ceil(height / cellDim);
+  const cellBins: number[][] = Array.from({ length: gridW * gridH }, () => []);
+  for (let i = 0; i < numParcels; i++) {
+    const gx = Math.min(gridW - 1, Math.max(0, Math.floor(px[i] / cellDim)));
+    const gy = Math.min(gridH - 1, Math.max(0, Math.floor(py[i] / cellDim)));
+    cellBins[gy * gridW + gx].push(i);
+  }
+
   for (let y = 0; y < height; y++) {
+    const baseGy = Math.min(gridH - 1, Math.max(0, Math.floor(y / cellDim)));
     for (let x = 0; x < width; x++) {
       const idx = y * width + x;
-      // Anisotropic Manhattan+Euclidean blend yields realistic polygonal smallholder plots
       const wx = x + warpX[idx] * 2.2;
       const wy = y + warpY[idx] * 2.2;
+      const baseGx = Math.min(gridW - 1, Math.max(0, Math.floor(x / cellDim)));
+
       let bestDist = 1e9;
       let bestP = 0;
-      for (let i = 0; i < numParcels; i++) {
-        const dx = Math.abs(wx - px[i]);
-        const dy = Math.abs(wy - py[i]) * 1.15;
-        const d = dx * dx + dy * dy + 0.35 * (dx + dy);
-        if (d < bestDist) {
-          bestDist = d;
-          bestP = i;
+      let found = false;
+
+      for (let dy = -2; dy <= 2; dy++) {
+        const gy = baseGy + dy;
+        if (gy < 0 || gy >= gridH) continue;
+        const rowOff = gy * gridW;
+        for (let dx = -2; dx <= 2; dx++) {
+          const gx = baseGx + dx;
+          if (gx < 0 || gx >= gridW) continue;
+          const bin = cellBins[rowOff + gx];
+          for (let b = 0; b < bin.length; b++) {
+            const i = bin[b];
+            const ddx = Math.abs(wx - px[i]);
+            const ddy = Math.abs(wy - py[i]) * 1.15;
+            const d = ddx * ddx + ddy * ddy + 0.35 * (ddx + ddy);
+            if (d < bestDist) {
+              bestDist = d;
+              bestP = i;
+              found = true;
+            }
+          }
         }
       }
+
+      if (!found) {
+        for (let i = 0; i < numParcels; i++) {
+          const ddx = Math.abs(wx - px[i]);
+          const ddy = Math.abs(wy - py[i]) * 1.15;
+          const d = ddx * ddx + ddy * ddy + 0.35 * (ddx + ddy);
+          if (d < bestDist) {
+            bestDist = d;
+            bestP = i;
+          }
+        }
+      }
+
       labels[idx] = pClass[bestP];
       parcelId[idx] = bestP;
     }

@@ -5,7 +5,7 @@ import {
   ExperimentResult,
   LAND_COVER_CLASSES,
 } from '../engine/types';
-import { LAYER_LEGEND, pixelToCoords, renderExplorerLayer } from '../engine/rendering';
+import { LAYER_LEGEND, paintRasterToCanvas, pixelToCoords, renderExplorerLayer } from '../engine/rendering';
 
 interface ExplorerViewProps {
   result: ExperimentResult;
@@ -79,14 +79,8 @@ export function ExplorerView({ result }: ExplorerViewProps) {
   );
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.putImageData(imageData, 0, 0);
-  }, [imageData, width, height]);
+    paintRasterToCanvas(canvasRef.current, imageData);
+  }, [imageData]);
 
   const activePx = hoverPx ?? pinnedPx;
   const activeIdx = activePx.y * width + activePx.x;

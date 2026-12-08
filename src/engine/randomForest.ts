@@ -754,8 +754,8 @@ export function runLiveExperiment(config: ExperimentConfig): ExperimentResult {
     else if (scene.blockRoles[i] === 2) testIndices.push(i);
   }
 
-  // Stratified training sample from spatially separated Train blocks (320/class max -> ~1,600 training pixels)
-  const trainSample = sampleStratifiedIndices(trainPool, scene.labels, 320, config.seed + 11);
+  // Stratified training sample from spatially separated Train blocks (240/class max -> ~1,200 training pixels)
+  const trainSample = sampleStratifiedIndices(trainPool, scene.labels, 240, config.seed + 11);
 
   // Train Model A (Spectral-Only) and Model B (Spectral + Spatial Context) with identical RF settings
   const modelA = trainRandomForest(trainSample, columns, scene.labels, MODEL_A_FEATURES, config.nTrees, config.seed + 101);
@@ -767,7 +767,7 @@ export function runLiveExperiment(config: ExperimentConfig): ExperimentResult {
   const evalA = evaluatePredictions(scene.labels, predA, testIndices);
   const evalB = evaluatePredictions(scene.labels, predB, testIndices);
   const mcnemar = computeMcNemar(scene.labels, predA, predB, testIndices);
-  const bootstrapCI = computeBlockBootstrapCI(scene.labels, predA, predB, scene.blockIds, testIndices, config.seed);
+  const bootstrapCI = computeBlockBootstrapCI(scene.labels, predA, predB, scene.blockIds, testIndices, config.seed, 250);
   const errorMap = buildErrorMap(scene.labels, predA, predB);
   const distanceBins = computeDistanceBins(scene, predA, predB, testIndices);
   const classGainLoss = computeClassGainLoss(scene.labels, predA, predB, testIndices);
@@ -784,10 +784,10 @@ export function runLiveExperiment(config: ExperimentConfig): ExperimentResult {
   const splitCut = Math.floor(shuffledValid.length * 0.62);
   const randTrainPool = shuffledValid.slice(0, splitCut);
   const randTestIndices = shuffledValid.slice(splitCut);
-  const randTrainSample = sampleStratifiedIndices(randTrainPool, scene.labels, 320, config.seed + 506);
+  const randTrainSample = sampleStratifiedIndices(randTrainPool, scene.labels, 240, config.seed + 506);
 
-  const randModelA = trainRandomForest(randTrainSample, columns, scene.labels, MODEL_A_FEATURES, Math.min(18, config.nTrees), config.seed + 507);
-  const randModelB = trainRandomForest(randTrainSample, columns, scene.labels, MODEL_B_FEATURES, Math.min(18, config.nTrees), config.seed + 507);
+  const randModelA = trainRandomForest(randTrainSample, columns, scene.labels, MODEL_A_FEATURES, Math.min(12, config.nTrees), config.seed + 507);
+  const randModelB = trainRandomForest(randTrainSample, columns, scene.labels, MODEL_B_FEATURES, Math.min(12, config.nTrees), config.seed + 507);
   const randPredA = predictSubset(randModelA, columns, randTestIndices);
   const randPredB = predictSubset(randModelB, columns, randTestIndices);
   const randomSplitEvalA = evaluatePredictions(scene.labels, randPredA, randTestIndices, true);
@@ -813,7 +813,7 @@ export function runLiveExperiment(config: ExperimentConfig): ExperimentResult {
         balancedAccuracy: spec.precomputed.balancedAccuracy,
       };
     }
-    const m = trainRandomForest(trainSample, columns, scene.labels, spec.feats, Math.min(18, config.nTrees), config.seed + 101);
+    const m = trainRandomForest(trainSample, columns, scene.labels, spec.feats, Math.min(12, config.nTrees), config.seed + 101);
     const p = predictSubset(m, columns, testIndices);
     const ev = evaluatePredictions(scene.labels, p, testIndices, true);
     return {

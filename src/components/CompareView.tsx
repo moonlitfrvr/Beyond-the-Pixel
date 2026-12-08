@@ -5,7 +5,7 @@ import {
   ExperimentResult,
   LAND_COVER_CLASSES,
 } from '../engine/types';
-import { pixelToCoords, renderClassificationLayer } from '../engine/rendering';
+import { paintRasterToCanvas, pixelToCoords, renderClassificationLayer } from '../engine/rendering';
 
 interface CompareViewProps {
   result: ExperimentResult;
@@ -57,22 +57,15 @@ export function CompareView({
   );
 
   useEffect(() => {
-    const draw = (canvas: HTMLCanvasElement | null, data: ImageData) => {
-      if (!canvas) return;
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (ctx) ctx.putImageData(data, 0, 0);
-    };
     if (compareMode === 'side-by-side') {
-      draw(refCanvasRef.current, imgRef);
-      draw(aCanvasRef.current, imgA);
-      draw(bCanvasRef.current, imgB);
+      paintRasterToCanvas(refCanvasRef.current, imgRef);
+      paintRasterToCanvas(aCanvasRef.current, imgA);
+      paintRasterToCanvas(bCanvasRef.current, imgB);
     } else {
-      draw(swipeARef.current, imgA);
-      draw(swipeBRef.current, imgB);
+      paintRasterToCanvas(swipeARef.current, imgA);
+      paintRasterToCanvas(swipeBRef.current, imgB);
     }
-  }, [compareMode, imgRef, imgA, imgB, width, height]);
+  }, [compareMode, imgRef, imgA, imgB]);
 
   const handleRasterHover = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
